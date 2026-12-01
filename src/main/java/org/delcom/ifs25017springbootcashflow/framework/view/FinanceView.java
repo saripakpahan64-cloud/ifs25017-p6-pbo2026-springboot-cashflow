@@ -54,7 +54,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * Tampilan web Vaadin aplikasi cashflow milik pengguna yang sedang login.
  */
 @PageTitle("Cashflow")
-@Route(value = "finance", layout = MainLayout.class)
+@Route(value = "", layout = MainLayout.class)
 public class FinanceView extends VerticalLayout {
 
     private static final String EMPTY_TEXT = "- Data transaksi belum tersedia!";

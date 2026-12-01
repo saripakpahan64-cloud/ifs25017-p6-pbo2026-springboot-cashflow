@@ -196,6 +196,12 @@
     <profiles>
         <profile>
             <id>production</id>
+            <!-- Aktif otomatis: `mvn package` apa pun (termasuk build di server deploy)
+                 selalu menghasilkan JAR Vaadin production yang bisa dijalankan.
+                 Tanpa ini JAR gagal start ("vaadin-dev-server not found"). -->
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
             <build>
                 <plugins>
                     <plugin>

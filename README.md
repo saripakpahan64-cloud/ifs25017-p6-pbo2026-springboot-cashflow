@@ -165,3 +165,16 @@ Jika log berisi `Gagal menginisialisasi schema database` / `Connection ... refus
 4. Contoh error `Connection to delcom-deployment-pgbouncer:6432 refused` berarti host/port DB tidak reachable — perbaiki layanan DB/PgBouncer atau jaringan, bukan rebuild Vaadin.
 
 Jika tombol **Generate AI** gagal: pastikan `OPENAI_ENDPOINT`, `OPENAI_KEY`, dan `OPENAI_MODEL` di `.env` / environment valid dan server AI dapat dijangkau.
+
+### Deploy gagal: `did not start listening on port ... within 60 seconds`
+
+Jika log deploy berisi `No source repository selected` dan `No pom.xml or build.gradle found`, berarti
+server deploy **tidak menerima kode/JAR sama sekali** (workspace kosong, tidak ada `target/*.jar`).
+Itu bukan bug kode. Penyebab & solusi:
+
+1. Deploy pertama saat situs baru dibuat memang kosong. Jalankan pipeline Jenkins (stage *Deploy Application*
+   mengirim `latest-app.zip` berisi source + `target/*-SNAPSHOT.jar`), atau pilih repository di platform.
+2. Pastikan `WEBSITE_ID`, `DEPLOY_TOKEN`, `URL_REDEPLOY`, `URL_PROGRESS` di Jenkins mengarah ke situs yang benar.
+3. Jika JAR sudah ada tapi tetap gagal, buka `logs/app.log` di server: biasanya `UnsupportedClassVersionError`
+   (server belum JDK 25) atau `Connection ... refused` (DB_*).
+4. `pom.xml`: profil `production` kini aktif default, jadi build di server tidak lagi menghasilkan JAR mode dev.

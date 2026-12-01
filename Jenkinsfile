@@ -250,6 +250,14 @@ pipeline {
                     git -c safe.directory="$PWD" archive --format=zip --output=latest-app.zip HEAD
                     zip -q latest-app.zip "$JAR"
 
+                    # Pastikan JAR benar-benar ada di dalam zip yang akan dideploy.
+                    # Tanpa JAR, server deploy hanya menjalankan "java -jar target/*.jar"
+                    # lalu gagal: "did not start listening on port ... within 60 seconds".
+                    if ! unzip -Z1 latest-app.zip | grep -qx "$JAR"; then
+                        echo "ERROR: $JAR tidak ada di latest-app.zip"
+                        exit 1
+                    fi
+
                     echo "=== Application Package Created ==="
                     ls -lh latest-app.zip app.jar
 

@@ -212,56 +212,50 @@ pipeline {
         // PACKAGE APPLICATION (Spring Boot JAR)
         // ============================================================
         stage('Package Application') {
-            // Tanpa apt-get: build sebelumnya gagal karena container JDK tidak bisa
-            // menjangkau archive.ubuntu.com (exit code 100). `git archive` dijalankan di
-            // Jenkins (git sudah ada), lalu JAR ditambahkan ke zip dengan tool `jar` milik JDK.
-            steps {
-                script {
-                    sh '''
-                        set -e
-                        echo "======================================"
-                        echo "       CREATING APPLICATION PACKAGE"
-                        echo "======================================"
-
-                        rm -f latest-app.zip app.jar
-
-                        # ZIP bersih seperti hasil clone GitHub (hanya file tracked)
-                        git -c safe.directory="$PWD" archive --format=zip --output=latest-app.zip HEAD
-                    '''
-
-                    docker.image('eclipse-temurin:25-jdk').inside('-u root') {
-                        sh '''
-                            set -e
-
-                            # Ambil fat JAR Spring Boot (abaikan *.jar.original)
-                            JAR="$(ls -1 target/*-SNAPSHOT.jar 2>/dev/null | grep -v '\\.original$' | head -n 1 || true)"
-                            if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
-                                echo "ERROR: Spring Boot JAR tidak ditemukan di target/"
-                                ls -la target || true
-                                exit 1
-                            fi
-
-                            echo "Using JAR: $JAR"
-                            cp "$JAR" app.jar
-
-                            # Tambahkan JAR ke zip (tool `jar` bisa meng-update file zip biasa)
-                            jar --update --file latest-app.zip --no-manifest "$JAR"
-
-                            # Pastikan JAR benar-benar ada di dalam zip yang akan dideploy.
-                            if ! jar --list --file latest-app.zip | grep -qx "$JAR"; then
-                                echo "ERROR: $JAR tidak ada di latest-app.zip"
-                                exit 1
-                            fi
-                            if ! jar --list --file latest-app.zip | grep -qx "pom.xml"; then
-                                echo "ERROR: pom.xml tidak ada di latest-app.zip"
-                                exit 1
-                            fi
-
-                            echo "=== Application Package Created ==="
-                            ls -lh latest-app.zip app.jar
-                        '''
-                    }
+            agent {
+                docker {
+                    image 'eclipse-temurin:25-jdk'
+                    reuseNode true
+                    args '-u root'
                 }
+            }
+
+            steps {
+                sh '''
+                    set -e
+
+                    echo "======================================"
+                    echo "       CREATING APPLICATION PACKAGE"
+                    echo "======================================"
+
+                    apt-get update -qq
+                    apt-get install -y -qq zip unzip git >/dev/null
+
+                    rm -f latest-app.zip app.jar
+
+                    # Ambil fat JAR Spring Boot (abaikan *.jar.original)
+                    JAR="$(ls -1 target/*-SNAPSHOT.jar 2>/dev/null | grep -v '\\.original$' | head -n 1 || true)"
+                    if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
+                        echo "ERROR: Spring Boot JAR tidak ditemukan di target/"
+                        ls -la target || true
+                        exit 1
+                    fi
+
+                    echo "Using JAR: $JAR"
+                    cp "$JAR" app.jar
+
+                    # ZIP bersih seperti hasil clone GitHub (hanya file tracked),
+                    # lalu tambahkan JAR hasil build di target/ agar deploy zip
+                    # berperilaku sama dengan deploy git.
+                    git -c safe.directory="$PWD" archive --format=zip --output=latest-app.zip HEAD
+                    zip -q latest-app.zip "$JAR"
+
+                    echo "=== Application Package Created ==="
+                    ls -lh latest-app.zip app.jar
+
+                    echo "=== Package Content ==="
+                    unzip -l latest-app.zip
+                '''
             }
         }
 
